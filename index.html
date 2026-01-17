@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<title>Mini CS 2D v3</title>
+<style>
+body {
+    margin: 0;
+    background: #000;
+    overflow: hidden;
+    font-family: Arial;
+}
+canvas {
+    display: block;
+    background: #111;
+}
+#menu {
+    position: absolute;
+    width: 100%;
+    height: 100%;
+    background: #000;
+    color: white;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+}
+button {
+    padding: 12px 35px;
+    margin: 8px;
+    font-size: 16px;
+}
+#hud {
+    position: absolute;
+    top: 10px;
+    left: 10px;
+    color: #0f0;
+}
+</style>
+</head>
+<body>
+
+<div id="menu">
+    <h1>MINI CS 2D</h1>
+    <button onclick="startGame()">Oyuna Başla</button>
+</div>
+
+<div id="hud"></div>
+<canvas id="game"></canvas>
+
+<script>
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+canvas.width = window.innerWidth;
+canvas.height = window.innerHeight;
+
+let zoom = 1;
+let score = 0;
+let hp = 100;
+
+// Silahlar
+const weapons = {
+    pistol: { name: "Tabanca", ammo: 12, speed: 8, damage: 20 },
+    ak: { name: "AK-47", ammo: 30, speed: 10, damage: 35 }
+};
+let currentWeapon = weapons.pistol;
+let ammo = currentWeapon.ammo;
+
+// Player
+let player = {
+    x: canvas.width / 2,
+    y: canvas.height / 2,
+    size: 20,
+    speed: 4
+};
+
+// Kontroller
+let keys = {};
+document.addEventListener("keydown", e => {
+    keys[e.key] = true;
+    if (e.key === "1") switchWeapon("pistol");
+    if (e.key === "2") switchWeapon("ak");
+    if (e.key === "+") zoom += 0.1;
+    if (e.key === "-") zoom = Math.max(0.5, zoom - 0.1);
+});
+document.addEventListener("keyup", e => keys[e.key] = false);
+
+// Mermiler
+let bullets = [];
+document.addEventListener("click", e => {
+    if (ammo <= 0) return;
+    ammo--;
+    const angle = Math.atan2(e.clientY - player.y, e.clientX - player.x);
+    bullets.push({
+        x: player.x,
+        y: player.y,
+        dx: Math.cos(angle) * currentWeapon.speed,
+        dy: Math.sin(angle) * currentWeapon.speed,
+        dmg: currentWeapon.damage
+    });
+});
+
+function switchWeapon(type) {
+    currentWeapon = weapons[type];
+    ammo = currentWeapon.ammo;
+}
+
+// Düşmanlar
+let enemies = [];
+setInterval(() => {
+    enemies.push({
+        x: Math.random() * canvas.width,
+        y: Math.random() * canvas.height,
+        size: 20,
+        hp: 60,
+        speed: 1.5
+    });
+}, 1500);
+
+function startGame() {
+    document.getElementById("menu").style.display = "none";
+    gameLoop();
+}
+
+function gameLoop() {
+    ctx.setTransform(zoom, 0, 0, zoom, 0, 0);
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    if (keys["w"]) player.y -= player.speed;
+    if (keys["s"]) player.y += player.speed;
+    if (keys["a"]) player.x -= player.speed;
+    if (keys["d"]) player.x += player.speed;
+
+    ctx.fillStyle = "blue";
+    ctx.fillRect(player.x - 10, player.y - 10, player.size, player.size);
+
+    bullets.forEach(b => {
+        b.x += b.dx;
+        b.y += b.dy;
+        ctx.fillStyle = "yellow";
+        ctx.fillRect(b.x, b.y, 4, 4);
+    });
+
+    enemies.forEach((e, ei) => {
+        const angle = Math.atan2(player.y - e.y, player.x - e.x);
+        e.x += Math.cos(angle) * e.speed;
+        e.y += Math.sin(angle) * e.speed;
+
+        ctx.fillStyle = "red";
+        ctx.fillRect(e.x - 10, e.y - 10, e.size, e.size);
+
+        if (Math.hypot(player.x - e.x, player.y - e.y) < 20) {
+            hp -= 1;
+            if (hp <= 0) {
+                alert("Öldün! Skor: " + score);
+                location.reload();
+            }
+        }
+
+        bullets.forEach((b, bi) => {
+            if (Math.hypot(b.x - e.x, b.y - e.y) < 15) {
+                e.hp -= b.dmg;
+                bullets.splice(bi, 1);
+                if (e.hp <= 0) {
+                    enemies.splice(ei, 1);
+                    score++;
+                }
+            }
+        });
+    });
+
+    document.getElementById("hud").innerText =
+        `Can: ${hp} | Silah: ${currentWeapon.name} | Mermi: ${ammo} | Skor: ${score} | Zoom: ${zoom.toFixed(1)}`;
+
+    requestAnimationFrame(gameLoop);
+}
+
+gameLoop();
+</script>
+
+</body>
+</html>
